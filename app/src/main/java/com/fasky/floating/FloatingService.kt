@@ -121,85 +121,61 @@ class FloatingService : Service() {
         renderLinks()
         box.addView(linkColumn)
         box.addView(action("+ Tambah pintasan") { addLink { renderLinks() } })
-        box.addView(label("CLONE MASTER",11f,0xFFB8A7F5.toInt()))
-        box.addView(label("Pilih platform, lalu pilih aplikasi clone yang terpasang dan mendukung tautannya.",12f,0xFFD8D3EA.toInt()))
-        val platformPicker = Spinner(this).apply {
-            adapter = ArrayAdapter(this@FloatingService, android.R.layout.simple_spinner_dropdown_item,
-                listOf("TikTok", "Instagram"))
-        }
-        box.addView(platformPicker)
-        val clonePicker = Spinner(this)
-        box.addView(clonePicker)
-        val targetUrl = EditText(this).apply {
-            hint = "Tempel tautan profil / video"
-            setTextColor(Color.WHITE); setHintTextColor(0xFF9993B7.toInt())
-            textSize = 13f; inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
-            background = bg(0xAA0B0A1C.toInt(),14f); setPadding(12,10,12,10)
-        }
-        box.addView(targetUrl)
-        data class CloneTarget(val label: String, val packageName: String, val activityName: String)
-        var availableTargets: List<CloneTarget> = emptyList()
-        fun loadCloneTargets(platform: String) {
-            val sampleUrl = if (platform == "TikTok") "https://www.tiktok.com/" else "https://www.instagram.com/"
-            val viewIntent = Intent(Intent.ACTION_VIEW, android.net.Uri.parse(sampleUrl))
-            val resolved = try {
-                if (Build.VERSION.SDK_INT >= 33) packageManager.queryIntentActivities(viewIntent,
-                    android.content.pm.PackageManager.ResolveInfoFlags.of(android.content.pm.PackageManager.MATCH_DEFAULT_ONLY.toLong()))
-                else packageManager.queryIntentActivities(viewIntent, android.content.pm.PackageManager.MATCH_DEFAULT_ONLY)
-            } catch (_: Exception) { emptyList() }
-            availableTargets = resolved.mapNotNull { info ->
-                val app = info.activityInfo ?: return@mapNotNull null
-                if (app.packageName == packageName) return@mapNotNull null
-                val appLabel = try { info.loadLabel(packageManager).toString() } catch (_: Exception) { app.packageName }
-                CloneTarget(appLabel, app.packageName, app.name)
-            }.distinctBy { it.packageName }.sortedBy { it.label.lowercase(Locale.ROOT) }
-            val names = if (availableTargets.isEmpty()) listOf("Tidak ada aplikasi yang mendukung tautan ini")
-                else availableTargets.map { "${it.label}  ·  ${it.packageName}" }
-            clonePicker.adapter = ArrayAdapter(this@FloatingService, android.R.layout.simple_spinner_dropdown_item, names)
-            clonePicker.isEnabled = availableTargets.isNotEmpty()
-        }
-        platformPicker.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
-            override fun onNothingSelected(parent: android.widget.AdapterView<*>?) {}
-            override fun onItemSelected(parent: android.widget.AdapterView<*>?, view: View?, position: Int, id: Long) {
-                loadCloneTargets(if (position == 0) "TikTok" else "Instagram")
-                targetUrl.hint = if (position == 0) "Tautan profil / video TikTok" else "Tautan profil / postingan Instagram"
+        box.addView(label("SALIN CEPAT",11f,0xFFB8A7F5.toInt()))
+        box.addView(label("Isi kolom sesuai kebutuhan. Tekan tombol 1–5 untuk menyalin kolom tersebut saja.",12f,0xFFD8D3EA.toInt()))
+        val quickCopyFields = listOf(
+            "T" to "Target",
+            "S" to "SS",
+            "L" to "Link Chrome",
+            "NT" to "Nama Talent",
+            "NH" to "Nama Handle"
+        )
+        quickCopyFields.forEachIndexed { index, pair ->
+            val key = "quick_copy_${pair.first}"
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                background = bg(0x332F2B55.toInt(), 14f)
+                setPadding(8, 4, 8, 4)
             }
-        }
-        loadCloneTargets("TikTok")
-        box.addView(action("Muat ulang daftar clone") {
-            loadCloneTargets(if (platformPicker.selectedItemPosition == 0) "TikTok" else "Instagram")
-        })
-        box.addView(action("BUKA DENGAN CLONE TERPILIH") {
-            val raw = targetUrl.text.toString().trim()
-            if (raw.isBlank()) {
-                Toast.makeText(this@FloatingService, "Tempel tautan profil atau video terlebih dahulu", Toast.LENGTH_SHORT).show()
-            } else if (availableTargets.isEmpty()) {
-                Toast.makeText(this@FloatingService, "Tidak ditemukan aplikasi clone yang mendukung tautan ini. Aplikasi asli tidak akan dibuka otomatis.", Toast.LENGTH_LONG).show()
-            } else {
-                val normalized = if (raw.startsWith("http://") || raw.startsWith("https://")) raw else "https://$raw"
-                val uri = try { android.net.Uri.parse(normalized) } catch (_: Exception) { null }
-                val host = uri?.host?.lowercase(Locale.ROOT).orEmpty()
-                val isTikTok = platformPicker.selectedItemPosition == 0
-                val validHost = if (isTikTok) (host == "tiktok.com" || host.endsWith(".tiktok.com"))
-                    else (host == "instagram.com" || host.endsWith(".instagram.com"))
-                if (uri == null || !validHost) {
-                    Toast.makeText(this@FloatingService, if (isTikTok) "Masukkan tautan TikTok yang valid" else "Masukkan tautan Instagram yang valid", Toast.LENGTH_LONG).show()
-                } else {
-                    val selected = availableTargets.getOrNull(clonePicker.selectedItemPosition)
-                    if (selected == null) {
-                        Toast.makeText(this@FloatingService, "Pilih aplikasi clone terlebih dahulu", Toast.LENGTH_SHORT).show()
-                    } else try {
-                        val explicitIntent = Intent(Intent.ACTION_VIEW, uri)
-                            .setClassName(selected.packageName, selected.activityName)
-                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                        // Explicit component prevents Android from choosing the original TikTok/Instagram app.
-                        startActivity(explicitIntent)
-                    } catch (_: Exception) {
-                        Toast.makeText(this@FloatingService, "Clone yang dipilih tidak dapat membuka tautan ini. Aplikasi asli tidak akan dibuka otomatis.", Toast.LENGTH_LONG).show()
-                    }
+            val fieldLabel = label("${index + 1}. ${pair.first}", 13f, Color.WHITE)
+            fieldLabel.gravity = Gravity.CENTER
+            row.addView(fieldLabel, LinearLayout.LayoutParams((48 * density).toInt(), -2))
+            val value = EditText(this).apply {
+                setText(prefs.getString(key, ""))
+                hint = pair.second
+                setTextColor(Color.WHITE)
+                setHintTextColor(0xFF9993B7.toInt())
+                textSize = 13f
+                singleLine = false
+                minLines = 1
+                maxLines = 3
+                inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+                background = bg(0xAA0B0A1C.toInt(), 10f)
+                setPadding(10, 8, 10, 8)
+            }
+            value.addTextChangedListener(object : android.text.TextWatcher {
+                override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+                override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
+                    prefs.edit().putString(key, s?.toString().orEmpty()).apply()
                 }
-            }
-        })
+                override fun afterTextChanged(s: android.text.Editable?) {}
+            })
+            row.addView(value, LinearLayout.LayoutParams(0, -2, 1f))
+            row.addView(action((index + 1).toString()) {
+                val textToCopy = value.text?.toString().orEmpty()
+                if (textToCopy.isBlank()) {
+                    Toast.makeText(this@FloatingService, "Kolom ${pair.first} masih kosong", Toast.LENGTH_SHORT).show()
+                } else {
+                    val clipboard = getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                    clipboard.setPrimaryClip(ClipData.newPlainText(pair.second, textToCopy))
+                    Toast.makeText(this@FloatingService, "${pair.first} berhasil disalin", Toast.LENGTH_SHORT).show()
+                }
+            })
+            val rowParams = LinearLayout.LayoutParams(-1, -2)
+            rowParams.topMargin = (5 * density).toInt()
+            linkColumn.addView(row)
+        }
         box.addView(label("CATATAN CEPAT",11f,0xFFB8A7F5.toInt()))
         val note=EditText(this).apply {
             setText(prefs.getString("note","")); hint="Tulis catatan…"; setTextColor(Color.WHITE); setHintTextColor(0xFF9993B7.toInt())
