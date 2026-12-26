@@ -137,7 +137,7 @@ class FloatingService : Service() {
             background = bg(0xAA0B0A1C.toInt(),14f); setPadding(12,10,12,10)
         }
         box.addView(targetUrl)
-        data class CloneTarget(val label: String, val packageName: String)
+        data class CloneTarget(val label: String, val packageName: String, val activityName: String)
         var availableTargets: List<CloneTarget> = emptyList()
         fun loadCloneTargets(platform: String) {
             val sampleUrl = if (platform == "TikTok") "https://www.tiktok.com/" else "https://www.instagram.com/"
@@ -151,7 +151,7 @@ class FloatingService : Service() {
                 val app = info.activityInfo ?: return@mapNotNull null
                 if (app.packageName == packageName) return@mapNotNull null
                 val appLabel = try { info.loadLabel(packageManager).toString() } catch (_: Exception) { app.packageName }
-                CloneTarget(appLabel, app.packageName)
+                CloneTarget(appLabel, app.packageName, app.name)
             }.distinctBy { it.packageName }.sortedBy { it.label.lowercase(Locale.ROOT) }
             val names = if (availableTargets.isEmpty()) listOf("Tidak ada aplikasi yang mendukung tautan ini")
                 else availableTargets.map { "${it.label}  ·  ${it.packageName}" }
@@ -174,7 +174,7 @@ class FloatingService : Service() {
             if (raw.isBlank()) {
                 Toast.makeText(this@FloatingService, "Tempel tautan profil atau video terlebih dahulu", Toast.LENGTH_SHORT).show()
             } else if (availableTargets.isEmpty()) {
-                Toast.makeText(this@FloatingService, "Belum ada aplikasi terpasang yang mendukung tautan platform ini", Toast.LENGTH_LONG).show()
+                Toast.makeText(this@FloatingService, "Tidak ditemukan aplikasi clone yang mendukung tautan ini. Aplikasi asli tidak akan dibuka otomatis.", Toast.LENGTH_LONG).show()
             } else {
                 val normalized = if (raw.startsWith("http://") || raw.startsWith("https://")) raw else "https://$raw"
                 val uri = try { android.net.Uri.parse(normalized) } catch (_: Exception) { null }
@@ -189,10 +189,13 @@ class FloatingService : Service() {
                     if (selected == null) {
                         Toast.makeText(this@FloatingService, "Pilih aplikasi clone terlebih dahulu", Toast.LENGTH_SHORT).show()
                     } else try {
-                        startActivity(Intent(Intent.ACTION_VIEW, uri).setPackage(selected.packageName)
-                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                        val explicitIntent = Intent(Intent.ACTION_VIEW, uri)
+                            .setClassName(selected.packageName, selected.activityName)
+                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        // Explicit component prevents Android from choosing the original TikTok/Instagram app.
+                        startActivity(explicitIntent)
                     } catch (_: Exception) {
-                        Toast.makeText(this@FloatingService, "Aplikasi tidak dapat membuka tautan ini. Muat ulang daftar atau pilih aplikasi lain.", Toast.LENGTH_LONG).show()
+                        Toast.makeText(this@FloatingService, "Clone yang dipilih tidak dapat membuka tautan ini. Aplikasi asli tidak akan dibuka otomatis.", Toast.LENGTH_LONG).show()
                     }
                 }
             }
