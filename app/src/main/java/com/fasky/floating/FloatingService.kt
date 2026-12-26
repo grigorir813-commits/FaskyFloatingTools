@@ -117,6 +117,44 @@ class FloatingService : Service() {
         renderLinks()
         box.addView(linkColumn)
         box.addView(action("+ Tambah pintasan") { addLink { renderLinks() } })
+        box.addView(label("BUKA TAUTAN VIA APP CLONE",11f,0xFFB8A7F5.toInt()))
+        val targetUrl = EditText(this).apply {
+            hint = "Tempel tautan profil / video"
+            setTextColor(Color.WHITE); setHintTextColor(0xFF9993B7.toInt())
+            textSize = 13f; inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
+            background = bg(0xAA0B0A1C.toInt(),14f); setPadding(12,10,12,10)
+        }
+        box.addView(targetUrl)
+        val launchableApps = packageManager.queryIntentActivities(
+            Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0
+        ).filter { it.activityInfo.packageName != packageName }
+            .distinctBy { it.activityInfo.packageName }
+            .sortedBy { it.loadLabel(packageManager).toString().lowercase(Locale.ROOT) }
+        val appChoices = launchableApps.map {
+            it.loadLabel(packageManager).toString() + "  ·  " + it.activityInfo.packageName
+        }
+        val appPicker = Spinner(this).apply {
+            adapter = ArrayAdapter(this@FloatingService, android.R.layout.simple_spinner_dropdown_item, appChoices)
+        }
+        box.addView(appPicker)
+        box.addView(action("Buka tautan di aplikasi terpilih") {
+            val raw = targetUrl.text.toString().trim()
+            if (raw.isBlank()) {
+                Toast.makeText(this@FloatingService, "Tempel tautan terlebih dahulu", Toast.LENGTH_SHORT).show()
+            } else if (launchableApps.isEmpty()) {
+                Toast.makeText(this@FloatingService, "Tidak ada aplikasi yang bisa dipilih", Toast.LENGTH_SHORT).show()
+            } else {
+                val normalized = if (raw.startsWith("http://") || raw.startsWith("https://")) raw else "https://$raw"
+                val selected = launchableApps[appPicker.selectedItemPosition.coerceIn(0, launchableApps.lastIndex)]
+                try {
+                    startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(normalized))
+                        .setPackage(selected.activityInfo.packageName)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                } catch (_: Exception) {
+                    Toast.makeText(this@FloatingService, "Aplikasi terpilih tidak menerima tautan ini. Coba aplikasi clone lain.", Toast.LENGTH_LONG).show()
+                }
+            }
+        })
         box.addView(label("CATATAN CEPAT",11f,0xFFB8A7F5.toInt()))
         val note=EditText(this).apply {
             setText(prefs.getString("note","")); hint="Tulis catatan…"; setTextColor(Color.WHITE); setHintTextColor(0xFF9993B7.toInt())
