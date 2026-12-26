@@ -145,7 +145,7 @@ class FloatingService : Service() {
             val resolved = try {
                 if (Build.VERSION.SDK_INT >= 33) packageManager.queryIntentActivities(viewIntent,
                     android.content.pm.PackageManager.ResolveInfoFlags.of(android.content.pm.PackageManager.MATCH_DEFAULT_ONLY.toLong()))
-                else @Suppress("DEPRECATION") packageManager.queryIntentActivities(viewIntent, android.content.pm.PackageManager.MATCH_DEFAULT_ONLY)
+                else packageManager.queryIntentActivities(viewIntent, android.content.pm.PackageManager.MATCH_DEFAULT_ONLY)
             } catch (_: Exception) { emptyList() }
             availableTargets = resolved.mapNotNull { info ->
                 val app = info.activityInfo ?: return@mapNotNull null
