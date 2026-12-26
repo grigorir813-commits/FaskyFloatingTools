@@ -75,7 +75,7 @@ class FloatingService : Service() {
         val box = LinearLayout(this).apply {
             orientation=LinearLayout.VERTICAL; setPadding(16,16,16,16); background=bg(0xF01B1938.toInt(), 28f); elevation=18f
         }
-        val width=(resources.displayMetrics.widthPixels*0.86f).toInt().coerceAtMost(390)
+        val panelWidth=(resources.displayMetrics.widthPixels*0.86f).toInt().coerceAtMost(390)
         val head=LinearLayout(this).apply { gravity=Gravity.CENTER_VERTICAL }
         head.addView(label("✦ FASKY",18f,0xFFEDE9FE.toInt()), LinearLayout.LayoutParams(0,-2,1f))
         head.addView(action("×") { hidePanel() })
@@ -86,15 +86,31 @@ class FloatingService : Service() {
         val tick=object:Runnable { override fun run() { val now=Date(); clock.text=SimpleDateFormat("HH:mm:ss",Locale("id","ID")).format(now); date.text=SimpleDateFormat("EEEE, d MMMM yyyy",Locale("id","ID")).format(now); handler.postDelayed(this,1000) } }
         handler.post(tick)
         box.addView(label("PINTASAN",11f,0xFFB8A7F5.toInt()))
-        val links=readLinks()
         val linkColumn=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL }
         fun renderLinks() {
             linkColumn.removeAllViews()
-            readLinks().forEach { item ->
+            val items=readLinks()
+            for (index in 0 until items.length()) {
+                val item=items.optJSONObject(index) ?: continue
+                val itemName=item.optString("name")
+                val itemUrl=item.optString("url")
                 val row=LinearLayout(this).apply { gravity=Gravity.CENTER_VERTICAL; background=bg(0x332F2B55.toInt(),14f); setPadding(10,3,6,3) }
-                row.addView(label("↗  "+item.optString("name"),14f,Color.WHITE),LinearLayout.LayoutParams(0,48,1f))
-                row.addView(action("Buka") { openLink(item.optString("url")) })
-                row.addView(action("⋮") { AlertDialog.Builder(this@FloatingService).setItems(arrayOf("Buka","Hapus")) { _,which -> if(which==0)openLink(item.optString("url")) else { val all=readLinks(); val arr=JSONArray(); for(i in 0 until all.length()) if(all.optJSONObject(i)?.optString("url")!=item.optString("url")) arr.put(all.optJSONObject(i)); prefs.edit().putString("links",arr.toString()).apply(); renderLinks() } }.show() })
+                row.addView(label("↗  "+itemName,14f,Color.WHITE),LinearLayout.LayoutParams(0,48,1f))
+                row.addView(action("Buka") { openLink(itemUrl) })
+                row.addView(action("⋮") {
+                    AlertDialog.Builder(this@FloatingService).setItems(arrayOf("Buka","Hapus")) { _,which ->
+                        if(which==0) openLink(itemUrl) else {
+                            val all=readLinks()
+                            val arr=JSONArray()
+                            for(i in 0 until all.length()) {
+                                val existing=all.optJSONObject(i) ?: continue
+                                if(existing.optString("url") != itemUrl) arr.put(existing)
+                            }
+                            prefs.edit().putString("links",arr.toString()).apply()
+                            renderLinks()
+                        }
+                    }.show()
+                })
                 linkColumn.addView(row)
             }
         }
@@ -117,7 +133,7 @@ class FloatingService : Service() {
         actions.addView(action("Salin catatan") { val cm=getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager; cm.setPrimaryClip(ClipData.newPlainText("Fasky",note.text)); Toast.makeText(this@FloatingService,"Tersalin",Toast.LENGTH_SHORT).show() })
         actions.addView(action("Tutup") { hidePanel() })
         box.addView(actions)
-        val lp=params().apply { width=width; height=WindowManager.LayoutParams.WRAP_CONTENT; x=12; y=(resources.displayMetrics.heightPixels*0.16f).toInt(); flags=WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN }
+        val lp=params().apply { this.width=panelWidth; height=WindowManager.LayoutParams.WRAP_CONTENT; x=12; y=(resources.displayMetrics.heightPixels*0.16f).toInt(); flags=WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN }
         panel=box; wm.addView(box,lp)
     }
     private fun label(text:String,size:Float,color:Int)=TextView(this).apply { this.text=text; textSize=size; setTextColor(color); setPadding(4,7,4,7) }
