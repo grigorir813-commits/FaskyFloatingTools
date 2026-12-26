@@ -11,7 +11,7 @@
             <category android:name="android.intent.category.LAUNCHER" />
         </intent>
     </queries>
-    <application android:theme="@android:style/Theme.Material.NoActionBar" android:label="Fasky Floating Web" android:allowBackup="true">
+    <application android:theme="@android:style/Theme.Material.NoActionBar" android:label="FASKY" android:allowBackup="true">
         <activity android:name=".MainActivity" android:exported="true">
             <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
         </activity>
