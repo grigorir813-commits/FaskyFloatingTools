@@ -1,6 +1,6 @@
 name: Build Fasky Floating Tools APK
 
-"on":
+on:
   workflow_dispatch:
 
 jobs:
