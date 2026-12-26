@@ -35,12 +35,42 @@ jobs:
           yes | sdkmanager --licenses || true
           sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0"
 
-      - name: Build APK
+      - name: Find Project and Build APK
         run: |
+          SETTINGS=$(find . -type f -name settings.gradle.kts -not -path '*/.gradle/*' | head -n 1)
+
+          if [ -z "$SETTINGS" ]; then
+            echo "ERROR: settings.gradle.kts tidak ditemukan"
+            find . -maxdepth 5 -type f
+            exit 1
+          fi
+
+          PROJECT_DIR=$(dirname "$SETTINGS")
+          echo "Project ditemukan: $PROJECT_DIR"
+
+          cd "$PROJECT_DIR"
+
+          if [ ! -f app/build.gradle.kts ]; then
+            echo "ERROR: app/build.gradle.kts tidak ditemukan"
+            find . -maxdepth 4 -type f
+            exit 1
+          fi
+
           gradle --no-daemon assembleDebug
+
+          APK=$(find app/build/outputs/apk/debug -name '*.apk' -type f | head -n 1)
+
+          if [ -z "$APK" ]; then
+            echo "ERROR: APK tidak ditemukan"
+            exit 1
+          fi
+
+          mkdir -p "$GITHUB_WORKSPACE/apk-out"
+          cp "$APK" "$GITHUB_WORKSPACE/apk-out/FaskyFloatingTools.apk"
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: FaskyFloatingTools-APK
-          path: app/build/outputs/apk/debug/app-debug.apk
+          path: apk-out/FaskyFloatingTools.apk
+```
