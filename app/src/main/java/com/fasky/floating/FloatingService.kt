@@ -123,6 +123,7 @@ class FloatingService : Service() {
         box.addView(action("+ Tambah pintasan") { addLink { renderLinks() } })
         box.addView(label("SALIN CEPAT",11f,0xFFB8A7F5.toInt()))
         box.addView(label("Isi kolom sesuai kebutuhan. Tekan tombol 1–5 untuk menyalin kolom tersebut saja.",12f,0xFFD8D3EA.toInt()))
+        val quickCopyColumn = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         val quickCopyFields = listOf(
             "T" to "Target",
             "S" to "SS",
@@ -174,8 +175,9 @@ class FloatingService : Service() {
             })
             val rowParams = LinearLayout.LayoutParams(-1, -2)
             rowParams.topMargin = (5 * density).toInt()
-            linkColumn.addView(row)
+            quickCopyColumn.addView(row)
         }
+        box.addView(quickCopyColumn)
         box.addView(label("CATATAN CEPAT",11f,0xFFB8A7F5.toInt()))
         val note=EditText(this).apply {
             setText(prefs.getString("note","")); hint="Tulis catatan…"; setTextColor(Color.WHITE); setHintTextColor(0xFF9993B7.toInt())
