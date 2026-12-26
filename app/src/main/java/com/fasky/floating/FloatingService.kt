@@ -121,7 +121,15 @@ class FloatingService : Service() {
         renderLinks()
         box.addView(linkColumn)
         box.addView(action("+ Tambah pintasan") { addLink { renderLinks() } })
-        box.addView(label("BUKA TAUTAN VIA APP CLONE",11f,0xFFB8A7F5.toInt()))
+        box.addView(label("CLONE MASTER",11f,0xFFB8A7F5.toInt()))
+        box.addView(label("Pilih platform, lalu pilih aplikasi clone yang terpasang dan mendukung tautannya.",12f,0xFFD8D3EA.toInt()))
+        val platformPicker = Spinner(this).apply {
+            adapter = ArrayAdapter(this@FloatingService, android.R.layout.simple_spinner_dropdown_item,
+                listOf("TikTok", "Instagram"))
+        }
+        box.addView(platformPicker)
+        val clonePicker = Spinner(this)
+        box.addView(clonePicker)
         val targetUrl = EditText(this).apply {
             hint = "Tempel tautan profil / video"
             setTextColor(Color.WHITE); setHintTextColor(0xFF9993B7.toInt())
@@ -129,33 +137,63 @@ class FloatingService : Service() {
             background = bg(0xAA0B0A1C.toInt(),14f); setPadding(12,10,12,10)
         }
         box.addView(targetUrl)
-        val launchableApps = packageManager.queryIntentActivities(
-            Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0
-        ).filter { it.activityInfo.packageName != packageName }
-            .distinctBy { it.activityInfo.packageName }
-            .sortedBy { it.loadLabel(packageManager).toString().lowercase(Locale.ROOT) }
-        val appChoices = launchableApps.map {
-            it.loadLabel(packageManager).toString() + "  ·  " + it.activityInfo.packageName
+        data class CloneTarget(val label: String, val packageName: String)
+        var availableTargets: List<CloneTarget> = emptyList()
+        fun loadCloneTargets(platform: String) {
+            val sampleUrl = if (platform == "TikTok") "https://www.tiktok.com/" else "https://www.instagram.com/"
+            val viewIntent = Intent(Intent.ACTION_VIEW, android.net.Uri.parse(sampleUrl))
+            val resolved = try {
+                if (Build.VERSION.SDK_INT >= 33) packageManager.queryIntentActivities(viewIntent,
+                    android.content.pm.PackageManager.ResolveInfoFlags.of(android.content.pm.PackageManager.MATCH_DEFAULT_ONLY.toLong()))
+                else packageManager.queryIntentActivities(viewIntent, android.content.pm.PackageManager.MATCH_DEFAULT_ONLY)
+            } catch (_: Exception) { emptyList() }
+            availableTargets = resolved.mapNotNull { info ->
+                val app = info.activityInfo ?: return@mapNotNull null
+                if (app.packageName == packageName) return@mapNotNull null
+                val appLabel = try { info.loadLabel(packageManager).toString() } catch (_: Exception) { app.packageName }
+                CloneTarget(appLabel, app.packageName)
+            }.distinctBy { it.packageName }.sortedBy { it.label.lowercase(Locale.ROOT) }
+            val names = if (availableTargets.isEmpty()) listOf("Tidak ada aplikasi yang mendukung tautan ini")
+                else availableTargets.map { "${it.label}  ·  ${it.packageName}" }
+            clonePicker.adapter = ArrayAdapter(this@FloatingService, android.R.layout.simple_spinner_dropdown_item, names)
+            clonePicker.isEnabled = availableTargets.isNotEmpty()
         }
-        val appPicker = Spinner(this).apply {
-            adapter = ArrayAdapter(this@FloatingService, android.R.layout.simple_spinner_dropdown_item, appChoices)
+        platformPicker.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
+            override fun onNothingSelected(parent: android.widget.AdapterView<*>?) {}
+            override fun onItemSelected(parent: android.widget.AdapterView<*>?, view: View?, position: Int, id: Long) {
+                loadCloneTargets(if (position == 0) "TikTok" else "Instagram")
+                targetUrl.hint = if (position == 0) "Tautan profil / video TikTok" else "Tautan profil / postingan Instagram"
+            }
         }
-        box.addView(appPicker)
-        box.addView(action("Buka tautan di aplikasi terpilih") {
+        loadCloneTargets("TikTok")
+        box.addView(action("Muat ulang daftar clone") {
+            loadCloneTargets(if (platformPicker.selectedItemPosition == 0) "TikTok" else "Instagram")
+        })
+        box.addView(action("BUKA DENGAN CLONE TERPILIH") {
             val raw = targetUrl.text.toString().trim()
             if (raw.isBlank()) {
-                Toast.makeText(this@FloatingService, "Tempel tautan terlebih dahulu", Toast.LENGTH_SHORT).show()
-            } else if (launchableApps.isEmpty()) {
-                Toast.makeText(this@FloatingService, "Tidak ada aplikasi yang bisa dipilih", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this@FloatingService, "Tempel tautan profil atau video terlebih dahulu", Toast.LENGTH_SHORT).show()
+            } else if (availableTargets.isEmpty()) {
+                Toast.makeText(this@FloatingService, "Belum ada aplikasi terpasang yang mendukung tautan platform ini", Toast.LENGTH_LONG).show()
             } else {
                 val normalized = if (raw.startsWith("http://") || raw.startsWith("https://")) raw else "https://$raw"
-                val selected = launchableApps[appPicker.selectedItemPosition.coerceIn(0, launchableApps.lastIndex)]
-                try {
-                    startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(normalized))
-                        .setPackage(selected.activityInfo.packageName)
-                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                } catch (_: Exception) {
-                    Toast.makeText(this@FloatingService, "Aplikasi terpilih tidak menerima tautan ini. Coba aplikasi clone lain.", Toast.LENGTH_LONG).show()
+                val uri = try { android.net.Uri.parse(normalized) } catch (_: Exception) { null }
+                val host = uri?.host?.lowercase(Locale.ROOT).orEmpty()
+                val isTikTok = platformPicker.selectedItemPosition == 0
+                val validHost = if (isTikTok) (host == "tiktok.com" || host.endsWith(".tiktok.com"))
+                    else (host == "instagram.com" || host.endsWith(".instagram.com"))
+                if (uri == null || !validHost) {
+                    Toast.makeText(this@FloatingService, if (isTikTok) "Masukkan tautan TikTok yang valid" else "Masukkan tautan Instagram yang valid", Toast.LENGTH_LONG).show()
+                } else {
+                    val selected = availableTargets.getOrNull(clonePicker.selectedItemPosition)
+                    if (selected == null) {
+                        Toast.makeText(this@FloatingService, "Pilih aplikasi clone terlebih dahulu", Toast.LENGTH_SHORT).show()
+                    } else try {
+                        startActivity(Intent(Intent.ACTION_VIEW, uri).setPackage(selected.packageName)
+                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                    } catch (_: Exception) {
+                        Toast.makeText(this@FloatingService, "Aplikasi tidak dapat membuka tautan ini. Muat ulang daftar atau pilih aplikasi lain.", Toast.LENGTH_LONG).show()
+                    }
                 }
             }
         })
