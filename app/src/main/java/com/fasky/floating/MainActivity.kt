@@ -29,6 +29,43 @@ class MainActivity : Activity() {
         })
         status = TextView(this).apply { textSize = 14f; setTextColor(-1); setPadding(0, 12, 0, 18) }
         root.addView(status)
+        root.addView(TextView(this).apply {
+            text = "ATUR TEKS KOTAK 1–5"; textSize = 16f
+            setTextColor(0xFFD8C8FF.toInt()); setPadding(0, 10, 0, 8)
+        })
+        val quickFields = listOf(
+            "T" to "Kotak 1",
+            "S" to "Kotak 2",
+            "L" to "Kotak 3",
+            "NT" to "Kotak 4",
+            "NH" to "Kotak 5"
+        )
+        quickFields.forEach { (keyName, hintText) ->
+            val key = "quick_copy_$keyName"
+            val field = EditText(this).apply {
+                setText(prefs.getString(key, ""))
+                hint = hintText
+                textSize = 14f
+                setTextColor(0xFFFFFFFF.toInt())
+                setHintTextColor(0xFF9993B7.toInt())
+                minLines = 1
+                maxLines = 3
+                inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE
+                setPadding(14, 10, 14, 10)
+                background = android.graphics.drawable.GradientDrawable().apply {
+                    setColor(0xFF292544.toInt()); cornerRadius = 14f
+                    setStroke(1, 0x665B4B91)
+                }
+            }
+            field.addTextChangedListener(object : android.text.TextWatcher {
+                override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+                override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
+                    prefs.edit().putString(key, s?.toString().orEmpty()).apply()
+                }
+                override fun afterTextChanged(s: android.text.Editable?) {}
+            })
+            root.addView(field, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = 8 })
+        }
         root.addView(btn("IZINKAN TAMPIL DI ATAS APLIKASI") { requestOverlay() })
         root.addView(btn("AKTIFKAN FLOATING FASKY") { startFasky() })
         root.addView(btn("MATIKAN FLOATING") { stopService(Intent(this, FloatingService::class.java)); refresh() })
@@ -42,7 +79,8 @@ class MainActivity : Activity() {
             text = "Fasky memakai izin tampil di atas aplikasi lain agar tombol mengambang tetap terlihat saat kamu membuka aplikasi lain."
             textSize = 12f; setTextColor(0xFFB8B3D2.toInt()); setPadding(0, 22, 0, 0)
         })
-        setContentView(root); refresh()
+        val scroll = ScrollView(this).apply { isFillViewport = true; addView(root) }
+        setContentView(scroll); refresh()
     }
     private fun btn(label: String, action: () -> Unit) = Button(this).apply {
         text = label; isAllCaps = false; setOnClickListener { action() }
