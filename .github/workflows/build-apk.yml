@@ -36,16 +36,33 @@ jobs:
         run: |
           unzip -q FaskyFloatingTools_Source_v2.0.zip -d source
 
+      - name: Inspect source
+        run: |
+          echo "Memeriksa file source..."
+          find source -maxdepth 5 -type f | head -100
+
       - name: Build APK
         run: |
           WRAPPER=$(find source -type f -name gradlew | head -n 1)
-          test -n "$WRAPPER"
+
+          if [ -z "$WRAPPER" ]; then
+            echo "ERROR: Gradle Wrapper tidak ditemukan."
+            echo "Struktur source perlu diperbaiki."
+            exit 1
+          fi
+
           PROJECT_DIR=$(dirname "$WRAPPER")
           cd "$PROJECT_DIR"
           chmod +x gradlew
           ./gradlew --no-daemon assembleDebug
-          APK=$(find app/build/outputs/apk/debug -name "*.apk" -type f | head -n 1)
-          test -n "$APK"
+
+          APK=$(find . -type f -path '*/build/outputs/apk/debug/*.apk' | head -n 1)
+
+          if [ -z "$APK" ]; then
+            echo "ERROR: APK tidak ditemukan."
+            exit 1
+          fi
+
           mkdir -p "$GITHUB_WORKSPACE/apk-out"
           cp "$APK" "$GITHUB_WORKSPACE/apk-out/FaskyFloatingTools.apk"
 
