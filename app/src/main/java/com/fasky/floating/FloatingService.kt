@@ -55,7 +55,10 @@ class FloatingService : Service() {
             background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(purple, cyan)).apply { cornerRadius = 16f; setStroke(2, 0x66FFFFFF) }
             elevation = 12f
         }
-        val density = resources.displayMetrics.density\n        val bubbleWidth = (82 * density).toInt()\n        val bubbleHeight = (48 * density).toInt()\n        val p = params().apply { width = bubbleWidth; height = bubbleHeight }
+        val density = resources.displayMetrics.density
+        val bubbleWidth = (82 * density).toInt()
+        val bubbleHeight = (48 * density).toInt()
+        val p = params().apply { width = bubbleWidth; height = bubbleHeight }
         b.setOnTouchListener(object : View.OnTouchListener {
             var sx=0f; var sy=0f; var ox=0; var oy=0; var moved=false
             override fun onTouch(v: View, e: MotionEvent): Boolean {
@@ -75,7 +78,8 @@ class FloatingService : Service() {
         val box = LinearLayout(this).apply {
             orientation=LinearLayout.VERTICAL; setPadding(16,16,16,16); background=bg(0xF01B1938.toInt(), 28f); elevation=18f
         }
-        val density = resources.displayMetrics.density\n        val panelWidth=(resources.displayMetrics.widthPixels*0.92f).toInt().coerceAtMost((390*density).toInt())
+        val density = resources.displayMetrics.density
+        val panelWidth=(resources.displayMetrics.widthPixels*0.92f).toInt().coerceAtMost((390*density).toInt())
         val head=LinearLayout(this).apply { gravity=Gravity.CENTER_VERTICAL }
         head.addView(label("✦ FASKY",18f,0xFFEDE9FE.toInt()), LinearLayout.LayoutParams(0,-2,1f))
         head.addView(action("×") { hidePanel() })
