@@ -89,109 +89,42 @@ class FloatingService : Service() {
         val handler=android.os.Handler(mainLooper)
         val tick=object:Runnable { override fun run() { val now=Date(); clock.text=SimpleDateFormat("HH:mm:ss",Locale("id","ID")).format(now); date.text=SimpleDateFormat("EEEE, d MMMM yyyy",Locale("id","ID")).format(now); handler.postDelayed(this,1000) } }
         handler.post(tick)
-        box.addView(label("PINTASAN",11f,0xFFB8A7F5.toInt()))
-        val linkColumn=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL }
-        fun renderLinks() {
-            linkColumn.removeAllViews()
-            val items=readLinks()
-            for (index in 0 until items.length()) {
-                val item=items.optJSONObject(index) ?: continue
-                val itemName=item.optString("name")
-                val itemUrl=item.optString("url")
-                val row=LinearLayout(this).apply { gravity=Gravity.CENTER_VERTICAL; background=bg(0x332F2B55.toInt(),14f); setPadding(10,3,6,3) }
-                row.addView(label("↗  "+itemName,14f,Color.WHITE),LinearLayout.LayoutParams(0,48,1f))
-                row.addView(action("Buka") { openLink(itemUrl) })
-                row.addView(action("⋮") {
-                    AlertDialog.Builder(this@FloatingService).setItems(arrayOf("Buka","Hapus")) { _,which ->
-                        if(which==0) openLink(itemUrl) else {
-                            val all=readLinks()
-                            val arr=JSONArray()
-                            for(i in 0 until all.length()) {
-                                val existing=all.optJSONObject(i) ?: continue
-                                if(existing.optString("url") != itemUrl) arr.put(existing)
-                            }
-                            prefs.edit().putString("links",arr.toString()).apply()
-                            renderLinks()
-                        }
-                    }.show()
-                })
-                linkColumn.addView(row)
-            }
-        }
-        renderLinks()
-        box.addView(linkColumn)
-        box.addView(action("+ Tambah pintasan") { addLink { renderLinks() } })
-        box.addView(label("SALIN CEPAT",11f,0xFFB8A7F5.toInt()))
-        box.addView(label("Isi kolom sesuai kebutuhan. Tekan tombol 1–5 untuk menyalin kolom tersebut saja.",12f,0xFFD8D3EA.toInt()))
-        val quickCopyColumn = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        box.addView(label("KOTAK SALIN CEPAT", 12f, 0xFFB8A7F5.toInt()))
         val quickCopyFields = listOf(
-            "T" to "Target",
-            "S" to "SS",
-            "L" to "Link Chrome",
-            "NT" to "Nama Talent",
-            "NH" to "Nama Handle"
+            "T" to "Kotak 1",
+            "S" to "Kotak 2",
+            "L" to "Kotak 3",
+            "NT" to "Kotak 4",
+            "NH" to "Kotak 5"
         )
         quickCopyFields.forEachIndexed { index, pair ->
             val key = "quick_copy_${pair.first}"
-            val row = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-                background = bg(0x332F2B55.toInt(), 14f)
-                setPadding(8, 4, 8, 4)
-            }
-            val fieldLabel = label("${index + 1}. ${pair.first}", 13f, Color.WHITE)
-            fieldLabel.gravity = Gravity.CENTER
-            row.addView(fieldLabel, LinearLayout.LayoutParams((48 * density).toInt(), -2))
-            val value = EditText(this).apply {
-                setText(prefs.getString(key, ""))
-                hint = pair.second
+            val savedText = prefs.getString(key, "").orEmpty()
+            val item = TextView(this).apply {
+                text = "KOTAK ${index + 1}\\n" + if (savedText.isBlank()) "Belum diatur — atur teks di aplikasi FASKY" else savedText
+                textSize = 14f
                 setTextColor(Color.WHITE)
-                setHintTextColor(0xFF9993B7.toInt())
-                textSize = 13f
-                setSingleLine(false)
-                minLines = 1
-                maxLines = 3
-                inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
-                background = bg(0xAA0B0A1C.toInt(), 10f)
-                setPadding(10, 8, 10, 8)
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(14, 12, 14, 12)
+                background = bg(0xFF302A50.toInt(), 14f)
+                isClickable = true
+                isFocusable = true
+                setOnClickListener {
+                    val currentText = prefs.getString(key, "").orEmpty()
+                    if (currentText.isBlank()) {
+                        Toast.makeText(this@FloatingService, "Kotak ${index + 1} belum diatur di aplikasi FASKY", Toast.LENGTH_SHORT).show()
+                    } else {
+                        val clipboard = getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                        clipboard.setPrimaryClip(ClipData.newPlainText(pair.second, currentText))
+                        Toast.makeText(this@FloatingService, "Kotak ${index + 1} disalin", Toast.LENGTH_SHORT).show()
+                    }
+                }
             }
-            value.addTextChangedListener(object : android.text.TextWatcher {
-                override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
-                override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
-                    prefs.edit().putString(key, s?.toString().orEmpty()).apply()
-                }
-                override fun afterTextChanged(s: android.text.Editable?) {}
-            })
-            row.addView(value, LinearLayout.LayoutParams(0, -2, 1f))
-            row.addView(action((index + 1).toString()) {
-                val textToCopy = value.text?.toString().orEmpty()
-                if (textToCopy.isBlank()) {
-                    Toast.makeText(this@FloatingService, "Kolom ${pair.first} masih kosong", Toast.LENGTH_SHORT).show()
-                } else {
-                    val clipboard = getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
-                    clipboard.setPrimaryClip(ClipData.newPlainText(pair.second, textToCopy))
-                    Toast.makeText(this@FloatingService, "${pair.first} berhasil disalin", Toast.LENGTH_SHORT).show()
-                }
-            })
-            val rowParams = LinearLayout.LayoutParams(-1, -2)
-            rowParams.topMargin = (5 * density).toInt()
-            quickCopyColumn.addView(row)
+            val itemParams = LinearLayout.LayoutParams(-1, -2)
+            itemParams.topMargin = (6 * density).toInt()
+            box.addView(item, itemParams)
         }
-        box.addView(quickCopyColumn)
-        box.addView(label("CATATAN CEPAT",11f,0xFFB8A7F5.toInt()))
-        val note=EditText(this).apply {
-            setText(prefs.getString("note","")); hint="Tulis catatan…"; setTextColor(Color.WHITE); setHintTextColor(0xFF9993B7.toInt())
-            textSize=13f; minLines=3; maxLines=5; inputType=InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
-            background=bg(0xAA0B0A1C.toInt(),14f); setPadding(10,8,10,8)
-        }
-        note.addTextChangedListener(object: android.text.TextWatcher {
-            override fun beforeTextChanged(s:CharSequence?,start:Int,count:Int,after:Int){}
-            override fun onTextChanged(s:CharSequence?,start:Int,before:Int,count:Int){prefs.edit().putString("note",s.toString()).apply()}
-            override fun afterTextChanged(s:android.text.Editable?){}
-        })
-        box.addView(note)
         val actions=LinearLayout(this).apply { gravity=Gravity.CENTER }
-        actions.addView(action("Salin catatan") { val cm=getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager; cm.setPrimaryClip(ClipData.newPlainText("Fasky",note.text)); Toast.makeText(this@FloatingService,"Tersalin",Toast.LENGTH_SHORT).show() })
         actions.addView(action("Tutup") { hidePanel() })
         box.addView(actions)
         val scroll = ScrollView(this).apply { isFillViewport = true; addView(box) }
