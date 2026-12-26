@@ -148,7 +148,7 @@ class FloatingService : Service() {
                 setTextColor(Color.WHITE)
                 setHintTextColor(0xFF9993B7.toInt())
                 textSize = 13f
-                singleLine = false
+                setSingleLine(false)
                 minLines = 1
                 maxLines = 3
                 inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
