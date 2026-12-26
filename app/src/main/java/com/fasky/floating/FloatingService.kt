@@ -175,8 +175,9 @@ class FloatingService : Service() {
         actions.addView(action("Salin catatan") { val cm=getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager; cm.setPrimaryClip(ClipData.newPlainText("Fasky",note.text)); Toast.makeText(this@FloatingService,"Tersalin",Toast.LENGTH_SHORT).show() })
         actions.addView(action("Tutup") { hidePanel() })
         box.addView(actions)
-        val lp=params().apply { this.width=panelWidth; height=WindowManager.LayoutParams.WRAP_CONTENT; x=12; y=(resources.displayMetrics.heightPixels*0.16f).toInt(); flags=WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN }
-        panel=box; wm.addView(box,lp)
+        val scroll = ScrollView(this).apply { isFillViewport = true; addView(box) }
+        val lp=params().apply { this.width=panelWidth; height=(resources.displayMetrics.heightPixels*0.78f).toInt(); x=12; y=(resources.displayMetrics.heightPixels*0.10f).toInt(); flags=WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN }
+        panel=scroll; wm.addView(scroll,lp)
     }
     private fun label(text:String,size:Float,color:Int)=TextView(this).apply { this.text=text; textSize=size; setTextColor(color); setPadding(4,7,4,7) }
     private fun action(text:String,click:()->Unit)=Button(this).apply { this.text=text; textSize=12f; isAllCaps=false; setTextColor(Color.WHITE); background=bg(0xFF39315F.toInt(),13f); setOnClickListener { click() } }
