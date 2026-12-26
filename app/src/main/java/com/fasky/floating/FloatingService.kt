@@ -51,18 +51,18 @@ class FloatingService : Service() {
     }
     private fun showBubble() {
         val b = TextView(this).apply {
-            text = "F"; textSize = 23f; setTextColor(Color.WHITE); gravity = Gravity.CENTER
-            background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(purple, cyan)).apply { cornerRadius = 48f; setStroke(2, 0x66FFFFFF) }
+            text = "FASKY"; textSize = 14f; setTextColor(Color.WHITE); gravity = Gravity.CENTER; setPadding(8,0,8,0)
+            background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(purple, cyan)).apply { cornerRadius = 16f; setStroke(2, 0x66FFFFFF) }
             elevation = 12f
         }
-        val p = params().apply { width = 58; height = 58 }
+        val density = resources.displayMetrics.density\n        val bubbleWidth = (82 * density).toInt()\n        val bubbleHeight = (48 * density).toInt()\n        val p = params().apply { width = bubbleWidth; height = bubbleHeight }
         b.setOnTouchListener(object : View.OnTouchListener {
             var sx=0f; var sy=0f; var ox=0; var oy=0; var moved=false
             override fun onTouch(v: View, e: MotionEvent): Boolean {
                 when(e.action) {
                     MotionEvent.ACTION_DOWN -> { sx=e.rawX; sy=e.rawY; ox=p.x; oy=p.y; moved=false; return true }
                     MotionEvent.ACTION_MOVE -> { val dx=(e.rawX-sx).toInt(); val dy=(e.rawY-sy).toInt(); if(kotlin.math.abs(dx)+kotlin.math.abs(dy)>7)moved=true
-                        p.x=(ox+dx).coerceIn(0, resources.displayMetrics.widthPixels-58); p.y=(oy+dy).coerceIn(0, resources.displayMetrics.heightPixels-90); wm.updateViewLayout(b,p); return true }
+                        p.x=(ox+dx).coerceIn(0, resources.displayMetrics.widthPixels-bubbleWidth); p.y=(oy+dy).coerceIn(0, resources.displayMetrics.heightPixels-bubbleHeight-32); wm.updateViewLayout(b,p); return true }
                     MotionEvent.ACTION_UP -> { if(!moved) togglePanel(); return true }
                 }; return false
             }
@@ -75,7 +75,7 @@ class FloatingService : Service() {
         val box = LinearLayout(this).apply {
             orientation=LinearLayout.VERTICAL; setPadding(16,16,16,16); background=bg(0xF01B1938.toInt(), 28f); elevation=18f
         }
-        val panelWidth=(resources.displayMetrics.widthPixels*0.86f).toInt().coerceAtMost(390)
+        val density = resources.displayMetrics.density\n        val panelWidth=(resources.displayMetrics.widthPixels*0.92f).toInt().coerceAtMost((390*density).toInt())
         val head=LinearLayout(this).apply { gravity=Gravity.CENTER_VERTICAL }
         head.addView(label("✦ FASKY",18f,0xFFEDE9FE.toInt()), LinearLayout.LayoutParams(0,-2,1f))
         head.addView(action("×") { hidePanel() })
